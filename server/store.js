@@ -1,15 +1,23 @@
 // Armazenamento de propostas, fotos e biblioteca.
 // - Local (npm start): arquivos JSON em data/.
 // - Vercel (store conectado: BLOB_READ_WRITE_TOKEN ou BLOB_STORE_ID via OIDC): Vercel Blob, tudo privado.
+// - Cloudflare (worker/index.js): R2, ligado via setBackend().
 import crypto from "node:crypto";
 import * as fsBackend from "./storage/fs.js";
 import * as blobBackend from "./storage/blob.js";
 
 const HAS_BLOB = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
-const backend = HAS_BLOB ? blobBackend : fsBackend;
-export const BACKEND_NAME = HAS_BLOB ? "vercel-blob" : fsBackend.IS_EPHEMERAL ? "temporário" : "arquivos locais (data/)";
+let backend = HAS_BLOB ? blobBackend : fsBackend;
+export let BACKEND_NAME = HAS_BLOB ? "vercel-blob" : fsBackend.IS_EPHEMERAL ? "temporário" : "arquivos locais (data/)";
 /** true quando os dados somem a cada deploy (Vercel sem Blob store). */
-export const STORAGE_EPHEMERAL = !HAS_BLOB && fsBackend.IS_EPHEMERAL;
+export let STORAGE_EPHEMERAL = !HAS_BLOB && fsBackend.IS_EPHEMERAL;
+/** Troca o armazenamento (ex.: R2 na Cloudflare). Mesma interface: writeJson, readJson, listJson, writeImage, readImage. */
+export function setBackend(impl, name) {
+  backend = impl;
+  BACKEND_NAME = name;
+  STORAGE_EPHEMERAL = false;
+  listCache = null;
+}
 export const UPLOADS_DIR = fsBackend.UPLOADS_DIR;
 
 export function newId(bytes = 9) {

@@ -14,16 +14,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");
 export const PORT = Number(process.env.PORT || 3000);
 export const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
-/** URL pública dos links: PUBLIC_URL do .env ou, na Vercel, o host da própria requisição. */
+/** URL pública dos links: PUBLIC_URL do .env ou, na Vercel/Cloudflare, o host da própria requisição. */
+const ON_WORKERS = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 function publicUrl(req) {
   if (process.env.PUBLIC_URL) return PUBLIC_URL;
-  if (process.env.VERCEL && req.get("host")) return `https://${req.get("host")}`;
+  if ((process.env.VERCEL || ON_WORKERS) && req.get("host")) return `https://${req.get("host")}`;
   return PUBLIC_URL;
 }
 const ATTENDANT_TOKEN = process.env.ATTENDANT_TOKEN || "";
-// Sem SESSION_SECRET, deriva do token (precisa ser estável entre instâncias serverless). Sem token não há sessão.
+// Sem SESSION_SECRET, deriva do token (precisa ser estável entre instâncias serverless). Sem token não há sessão,
+// então o segredo nunca é usado (e a Cloudflare não permite gerar aleatórios no escopo global).
 const SESSION_SECRET = process.env.SESSION_SECRET
-  || (ATTENDANT_TOKEN ? crypto.createHash("sha256").update("fredy-session:" + ATTENDANT_TOKEN).digest("hex") : crypto.randomBytes(32).toString("hex"));
+  || (ATTENDANT_TOKEN ? crypto.createHash("sha256").update("fredy-session:" + ATTENDANT_TOKEN).digest("hex") : "sem-sessao");
 // Aceita "self", "'self'", "none" ou uma lista de domínios (o dotenv remove aspas, então normalizamos aqui).
 const FRAME_ANCESTORS = (process.env.FRAME_ANCESTORS || "self")
   .split(/\s+/).filter(Boolean)
@@ -39,13 +41,13 @@ app.set("trust proxy", 1);
 app.use(express.json({ limit: "12mb" }));
 
 /* ---------- Headers de segurança ---------- */
-app.use((req, res, next) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  res.setHeader(
-    "Content-Security-Policy",
-    [
+/** Também usados pelo worker/index.js nos arquivos estáticos servidos pela Cloudflare. */
+export function securityHeaders() {
+  return {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": [
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -57,7 +59,10 @@ app.use((req, res, next) => {
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
-  );
+  };
+}
+app.use((req, res, next) => {
+  for (const [k, v] of Object.entries(securityHeaders())) res.setHeader(k, v);
   next();
 });
 
@@ -382,6 +387,7 @@ app.use((err, req, res, next) => {
     status = 503;
     message = `Falha no armazenamento (Vercel Blob): ${String(err.message).replace(/^Vercel Blob:\s*/, "").slice(0, 300)}. Confira em Storage → Blob se o store existe, está conectado ao projeto e não estourou o limite do plano.`;
   }
+  else if (status >= 500 && /R2/.test(err.message || "")) { status = 503; message = `Falha no armazenamento (Cloudflare R2): ${String(err.message).slice(0, 300)}`; }
   else if (status >= 500 && IS_PROD) message = `Erro interno no servidor (${err.name || "Error"}). Tente de novo.`;
   if (status >= 500) console.error(err);
   res.status(status).json({ error: message });

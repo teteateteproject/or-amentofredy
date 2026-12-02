@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "or-amentofredy",
+  "account_id": "f3e7245919cc3a39981902f7c9d31007",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "or-amentofredy-data" }
+  ],
+  // Só valores não secretos. Chaves (ANTHROPIC_API_KEY, SERPAPI_API_KEY, UNSPLASH_ACCESS_KEY, ...) vão como secrets.
+  "vars": {
+    "NODE_ENV": "production",
+    "ANTHROPIC_MODEL": "claude-sonnet-5-5"
+  }
+}

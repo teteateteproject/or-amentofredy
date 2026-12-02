@@ -10,3 +10,7 @@ data/library.json
 
 # Prints reais de operadoras usados em testes locais (contêm dados de clientes; nunca versionar)
 data/test-prints/
+
+# Cloudflare
+.wrangler
+.dev.vars*
