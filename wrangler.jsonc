@@ -20,6 +20,8 @@
   // Só valores não secretos. Chaves (ANTHROPIC_API_KEY, SERPAPI_API_KEY, UNSPLASH_ACCESS_KEY, ...) vão como secrets.
   "vars": {
     "NODE_ENV": "production",
-    "ANTHROPIC_MODEL": "claude-sonnet-5-5"
+    "ANTHROPIC_MODEL": "claude-sonnet-5-5",
+    // URL principal dos links /p/<id> (sem ela, usaria o host da requisição: workers.dev ou fredygo.com.br)
+    "PUBLIC_URL": "https://orcamento.teteatete.com.br"
   }
 }
